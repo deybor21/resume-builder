@@ -1,0 +1,487 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ResumeForge — Professional Resume Builder</title>
+  <meta name="description" content="Build ATS-friendly resumes instantly. Free, offline-capable resume builder with live preview and multiple templates." />
+
+  <!-- Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Playfair+Display:wght@400;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet" />
+
+  <!-- Icons (Lucide via CDN) -->
+  <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.js"></script>
+
+  <!-- jsPDF for PDF export -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+
+<!-- ═══════════════════════════════════════════════
+     TOP NAVIGATION BAR
+════════════════════════════════════════════════ -->
+<nav class="topbar" role="navigation" aria-label="Main navigation">
+  <div class="topbar-brand">
+    <div class="brand-icon" aria-hidden="true">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+        <polyline points="14 2 14 8 20 8"/>
+        <line x1="16" y1="13" x2="8" y2="13"/>
+        <line x1="16" y1="17" x2="8" y2="17"/>
+        <polyline points="10 9 9 9 8 9"/>
+      </svg>
+    </div>
+    <span class="brand-name">ResumeForge</span>
+    <span class="brand-badge">PRO</span>
+  </div>
+
+  <div class="topbar-center">
+    <!-- Progress Ring -->
+    <div class="progress-widget" title="Resume completion">
+      <svg class="progress-ring" width="36" height="36" viewBox="0 0 36 36" aria-hidden="true">
+        <circle class="progress-ring-bg" cx="18" cy="18" r="14" />
+        <circle class="progress-ring-fill" id="progressRingFill" cx="18" cy="18" r="14" />
+      </svg>
+      <span class="progress-pct" id="progressPct">0%</span>
+    </div>
+    <span class="progress-label">Complete</span>
+  </div>
+
+  <div class="topbar-actions">
+    <!-- Template Switcher -->
+    <button class="btn btn-ghost btn-sm" id="btnTemplates" title="Switch template" aria-label="Switch template">
+      <i data-lucide="layout-template" aria-hidden="true"></i>
+      <span>Templates</span>
+    </button>
+
+    <!-- Import / Export -->
+    <div class="dropdown" id="dataDropdown">
+      <button class="btn btn-ghost btn-sm dropdown-trigger" title="Import / Export data" aria-label="Import or export resume data" aria-haspopup="true" aria-expanded="false">
+        <i data-lucide="database" aria-hidden="true"></i>
+        <span>Data</span>
+        <i data-lucide="chevron-down" class="chevron" aria-hidden="true"></i>
+      </button>
+      <div class="dropdown-menu" role="menu">
+        <button class="dropdown-item" id="btnExportJSON" role="menuitem">
+          <i data-lucide="download" aria-hidden="true"></i> Export JSON
+        </button>
+        <button class="dropdown-item" id="btnImportJSON" role="menuitem">
+          <i data-lucide="upload" aria-hidden="true"></i> Import JSON
+        </button>
+        <div class="dropdown-divider" role="separator"></div>
+        <button class="dropdown-item danger" id="btnClearData" role="menuitem">
+          <i data-lucide="trash-2" aria-hidden="true"></i> Clear All Data
+        </button>
+      </div>
+    </div>
+
+    <!-- Print -->
+    <button class="btn btn-ghost btn-sm" id="btnPrint" title="Print resume" aria-label="Print resume">
+      <i data-lucide="printer" aria-hidden="true"></i>
+      <span class="hide-xs">Print</span>
+    </button>
+
+    <!-- Download PDF -->
+    <button class="btn btn-primary btn-sm" id="btnDownloadPDF" title="Download as PDF" aria-label="Download resume as PDF">
+      <i data-lucide="file-down" aria-hidden="true"></i>
+      <span class="hide-xs">PDF</span>
+    </button>
+
+    <!-- Dark Mode Toggle -->
+    <button class="btn btn-icon" id="btnTheme" title="Toggle dark mode" aria-label="Toggle dark mode">
+      <i data-lucide="moon" id="themeIconMoon" aria-hidden="true"></i>
+      <i data-lucide="sun" id="themeIconSun" class="hidden" aria-hidden="true"></i>
+    </button>
+  </div>
+</nav>
+
+<!-- Hidden file input for JSON import -->
+<input type="file" id="jsonFileInput" accept=".json" class="visually-hidden" aria-label="Import JSON file" />
+
+<!-- ═══════════════════════════════════════════════
+     TEMPLATE MODAL
+════════════════════════════════════════════════ -->
+<div class="modal-overlay hidden" id="templateModal" role="dialog" aria-modal="true" aria-labelledby="templateModalTitle">
+  <div class="modal">
+    <div class="modal-header">
+      <h2 id="templateModalTitle">Choose a Template</h2>
+      <button class="btn btn-icon modal-close" id="templateModalClose" aria-label="Close template modal">
+        <i data-lucide="x" aria-hidden="true"></i>
+      </button>
+    </div>
+    <div class="modal-body">
+      <div class="template-grid">
+        <button class="template-card active" data-template="classic" aria-label="Classic template">
+          <div class="template-thumb template-thumb--classic" aria-hidden="true">
+            <div class="tt-header"></div>
+            <div class="tt-lines">
+              <div class="tt-line long"></div>
+              <div class="tt-line medium"></div>
+              <div class="tt-line short"></div>
+              <div class="tt-divider"></div>
+              <div class="tt-line long"></div>
+              <div class="tt-line medium"></div>
+            </div>
+          </div>
+          <span>Classic</span>
+        </button>
+        <button class="template-card" data-template="modern" aria-label="Modern template">
+          <div class="template-thumb template-thumb--modern" aria-hidden="true">
+            <div class="tt-sidebar">
+              <div class="tt-avatar"></div>
+              <div class="tt-line short" style="margin-top:6px"></div>
+              <div class="tt-line shorter"></div>
+            </div>
+            <div class="tt-content">
+              <div class="tt-line long"></div>
+              <div class="tt-line medium"></div>
+              <div class="tt-line long"></div>
+              <div class="tt-line short"></div>
+            </div>
+          </div>
+          <span>Modern</span>
+        </button>
+        <button class="template-card" data-template="minimal" aria-label="Minimal template">
+          <div class="template-thumb template-thumb--minimal" aria-hidden="true">
+            <div class="tt-name"></div>
+            <div class="tt-lines">
+              <div class="tt-line long" style="height:1px; margin:8px 0"></div>
+              <div class="tt-line medium"></div>
+              <div class="tt-line short"></div>
+              <div class="tt-line long"></div>
+            </div>
+          </div>
+          <span>Minimal</span>
+        </button>
+        <button class="template-card" data-template="executive" aria-label="Executive template">
+          <div class="template-thumb template-thumb--executive" aria-hidden="true">
+            <div class="tt-execheader"></div>
+            <div class="tt-lines">
+              <div class="tt-line medium"></div>
+              <div class="tt-line long"></div>
+              <div class="tt-line short"></div>
+              <div class="tt-line medium"></div>
+            </div>
+          </div>
+          <span>Executive</span>
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════
+     MAIN SPLIT LAYOUT
+════════════════════════════════════════════════ -->
+<main class="app-layout" id="appLayout">
+
+  <!-- ─── FORM PANEL ─────────────────────────── -->
+  <aside class="form-panel" id="formPanel" aria-label="Resume form">
+
+    <!-- Mobile tab bar -->
+    <div class="mobile-tabs" role="tablist" aria-label="Switch between form and preview">
+      <button class="mobile-tab active" id="tabForm" role="tab" aria-selected="true" aria-controls="formPanel">
+        <i data-lucide="edit-3" aria-hidden="true"></i> Edit
+      </button>
+      <button class="mobile-tab" id="tabPreview" role="tab" aria-selected="false" aria-controls="previewPanel">
+        <i data-lucide="eye" aria-hidden="true"></i> Preview
+      </button>
+    </div>
+
+    <!-- Resume ID badge -->
+    <div class="resume-meta">
+      <span class="resume-id-label">Resume ID:</span>
+      <code class="resume-id" id="resumeId">—</code>
+      <button class="btn btn-icon btn-xs" id="btnCopyId" title="Copy resume ID" aria-label="Copy resume ID">
+        <i data-lucide="copy" aria-hidden="true"></i>
+      </button>
+    </div>
+
+    <form id="resumeForm" novalidate>
+
+      <!-- ── SECTION NAV (drag-and-drop ordering) ── -->
+      <div class="section-nav" id="sectionNav" aria-label="Resume sections — drag to reorder">
+        <!-- Populated by JS -->
+      </div>
+
+      <!-- ══════════════════════════════════════
+           1. PERSONAL INFORMATION
+      ════════════════════════════════════════ -->
+      <section class="form-section" id="sec-personal" data-section-key="personal">
+        <div class="section-header">
+          <div class="section-icon"><i data-lucide="user" aria-hidden="true"></i></div>
+          <h2 class="section-title">Personal Information</h2>
+          <span class="section-badge" id="badge-personal">–</span>
+        </div>
+
+        <div class="form-body">
+          <!-- Profile Picture -->
+          <div class="avatar-upload-area">
+            <div class="avatar-preview" id="avatarPreview" role="img" aria-label="Profile picture preview">
+              <i data-lucide="user" aria-hidden="true"></i>
+            </div>
+            <div class="avatar-controls">
+              <label class="btn btn-ghost btn-sm" for="photoInput" style="cursor:pointer">
+                <i data-lucide="camera" aria-hidden="true"></i> Upload Photo
+              </label>
+              <input type="file" id="photoInput" accept="image/*" class="visually-hidden" aria-label="Upload profile photo" />
+              <button type="button" class="btn btn-ghost btn-sm danger" id="btnRemovePhoto" style="display:none">
+                <i data-lucide="trash-2" aria-hidden="true"></i> Remove
+              </button>
+              <p class="field-hint">JPG, PNG. Max 2MB.</p>
+            </div>
+          </div>
+
+          <div class="form-row">
+            <div class="field">
+              <label for="firstName" class="field-label">First Name <span class="required" aria-label="required">*</span></label>
+              <input type="text" id="firstName" name="firstName" class="field-input" placeholder="John" autocomplete="given-name" required />
+              <span class="field-error" id="err-firstName" role="alert"></span>
+            </div>
+            <div class="field">
+              <label for="lastName" class="field-label">Last Name <span class="required" aria-label="required">*</span></label>
+              <input type="text" id="lastName" name="lastName" class="field-input" placeholder="Doe" autocomplete="family-name" required />
+              <span class="field-error" id="err-lastName" role="alert"></span>
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="jobTitle" class="field-label">Job Title / Headline <span class="required" aria-label="required">*</span></label>
+            <input type="text" id="jobTitle" name="jobTitle" class="field-input" placeholder="Senior Software Engineer" required />
+            <span class="field-error" id="err-jobTitle" role="alert"></span>
+          </div>
+
+          <div class="form-row">
+            <div class="field">
+              <label for="email" class="field-label">Email <span class="required" aria-label="required">*</span></label>
+              <input type="email" id="email" name="email" class="field-input" placeholder="john@example.com" autocomplete="email" required />
+              <span class="field-error" id="err-email" role="alert"></span>
+            </div>
+            <div class="field">
+              <label for="phone" class="field-label">Phone</label>
+              <input type="tel" id="phone" name="phone" class="field-input" placeholder="+1 (555) 000-0000" autocomplete="tel" />
+            </div>
+          </div>
+
+          <div class="form-row">
+            <div class="field">
+              <label for="city" class="field-label">City</label>
+              <input type="text" id="city" name="city" class="field-input" placeholder="San Francisco" autocomplete="address-level2" />
+            </div>
+            <div class="field">
+              <label for="country" class="field-label">Country</label>
+              <input type="text" id="country" name="country" class="field-input" placeholder="United States" autocomplete="country-name" />
+            </div>
+          </div>
+
+          <div class="form-row">
+            <div class="field">
+              <label for="linkedIn" class="field-label">LinkedIn URL</label>
+              <input type="url" id="linkedIn" name="linkedIn" class="field-input" placeholder="linkedin.com/in/johndoe" />
+            </div>
+            <div class="field">
+              <label for="website" class="field-label">Website / Portfolio</label>
+              <input type="url" id="website" name="website" class="field-input" placeholder="johndoe.dev" />
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="github" class="field-label">GitHub</label>
+            <input type="url" id="github" name="github" class="field-input" placeholder="github.com/johndoe" />
+          </div>
+        </div>
+      </section>
+
+      <!-- ══════════════════════════════════════
+           2. PROFESSIONAL SUMMARY
+      ════════════════════════════════════════ -->
+      <section class="form-section" id="sec-summary" data-section-key="summary">
+        <div class="section-header">
+          <div class="section-icon"><i data-lucide="align-left" aria-hidden="true"></i></div>
+          <h2 class="section-title">Professional Summary</h2>
+          <span class="section-badge" id="badge-summary">–</span>
+        </div>
+        <div class="form-body">
+          <div class="field">
+            <label for="summary" class="field-label">Summary <span class="required" aria-label="required">*</span></label>
+            <textarea id="summary" name="summary" class="field-textarea" rows="5"
+              placeholder="Write a compelling 3–5 sentence summary of your professional background, key achievements, and career goals. Tailor it to the role you're applying for." required></textarea>
+            <div class="field-footer">
+              <span class="field-error" id="err-summary" role="alert"></span>
+              <span class="char-count" id="summaryCharCount">0 / 600</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ══════════════════════════════════════
+           3. WORK EXPERIENCE
+      ════════════════════════════════════════ -->
+      <section class="form-section" id="sec-experience" data-section-key="experience">
+        <div class="section-header">
+          <div class="section-icon"><i data-lucide="briefcase" aria-hidden="true"></i></div>
+          <h2 class="section-title">Work Experience</h2>
+          <span class="section-badge" id="badge-experience">0</span>
+        </div>
+        <div class="form-body">
+          <div id="experienceList" aria-label="Work experience entries"></div>
+          <button type="button" class="btn btn-outline btn-add" id="btnAddExp">
+            <i data-lucide="plus" aria-hidden="true"></i> Add Experience
+          </button>
+        </div>
+      </section>
+
+      <!-- ══════════════════════════════════════
+           4. EDUCATION
+      ════════════════════════════════════════ -->
+      <section class="form-section" id="sec-education" data-section-key="education">
+        <div class="section-header">
+          <div class="section-icon"><i data-lucide="graduation-cap" aria-hidden="true"></i></div>
+          <h2 class="section-title">Education</h2>
+          <span class="section-badge" id="badge-education">0</span>
+        </div>
+        <div class="form-body">
+          <div id="educationList" aria-label="Education entries"></div>
+          <button type="button" class="btn btn-outline btn-add" id="btnAddEdu">
+            <i data-lucide="plus" aria-hidden="true"></i> Add Education
+          </button>
+        </div>
+      </section>
+
+      <!-- ══════════════════════════════════════
+           5. SKILLS
+      ════════════════════════════════════════ -->
+      <section class="form-section" id="sec-skills" data-section-key="skills">
+        <div class="section-header">
+          <div class="section-icon"><i data-lucide="zap" aria-hidden="true"></i></div>
+          <h2 class="section-title">Skills</h2>
+          <span class="section-badge" id="badge-skills">0</span>
+        </div>
+        <div class="form-body">
+          <div class="skills-input-row">
+            <input type="text" id="skillInput" class="field-input" placeholder="Type a skill and press Enter…" aria-label="Add a skill" autocomplete="off" />
+            <button type="button" class="btn btn-primary btn-sm" id="btnAddSkill" aria-label="Add skill">
+              <i data-lucide="plus" aria-hidden="true"></i>
+            </button>
+          </div>
+          <div class="skills-suggestions" id="skillsSuggestions" role="listbox" aria-label="Skill suggestions"></div>
+          <div class="skills-tags" id="skillsTags" aria-label="Added skills" role="list"></div>
+        </div>
+      </section>
+
+      <!-- ══════════════════════════════════════
+           6. CERTIFICATIONS
+      ════════════════════════════════════════ -->
+      <section class="form-section" id="sec-certifications" data-section-key="certifications">
+        <div class="section-header">
+          <div class="section-icon"><i data-lucide="award" aria-hidden="true"></i></div>
+          <h2 class="section-title">Certifications</h2>
+          <span class="section-badge" id="badge-certifications">0</span>
+        </div>
+        <div class="form-body">
+          <div id="certificationsList" aria-label="Certification entries"></div>
+          <button type="button" class="btn btn-outline btn-add" id="btnAddCert">
+            <i data-lucide="plus" aria-hidden="true"></i> Add Certification
+          </button>
+        </div>
+      </section>
+
+      <!-- ══════════════════════════════════════
+           7. PROJECTS
+      ════════════════════════════════════════ -->
+      <section class="form-section" id="sec-projects" data-section-key="projects">
+        <div class="section-header">
+          <div class="section-icon"><i data-lucide="folder-git-2" aria-hidden="true"></i></div>
+          <h2 class="section-title">Projects</h2>
+          <span class="section-badge" id="badge-projects">0</span>
+        </div>
+        <div class="form-body">
+          <div id="projectsList" aria-label="Project entries"></div>
+          <button type="button" class="btn btn-outline btn-add" id="btnAddProject">
+            <i data-lucide="plus" aria-hidden="true"></i> Add Project
+          </button>
+        </div>
+      </section>
+
+      <!-- ══════════════════════════════════════
+           8. REFERENCES
+      ════════════════════════════════════════ -->
+      <section class="form-section" id="sec-references" data-section-key="references">
+        <div class="section-header">
+          <div class="section-icon"><i data-lucide="users" aria-hidden="true"></i></div>
+          <h2 class="section-title">References</h2>
+          <span class="section-badge" id="badge-references">0</span>
+        </div>
+        <div class="form-body">
+          <div class="field" style="margin-bottom: 12px;">
+            <label class="toggle-label">
+              <input type="checkbox" id="referencesOnRequest" name="referencesOnRequest" class="toggle-input" />
+              <span class="toggle-track" aria-hidden="true"></span>
+              <span>Show "Available on request" instead of listing references</span>
+            </label>
+          </div>
+          <div id="referencesList" aria-label="Reference entries"></div>
+          <button type="button" class="btn btn-outline btn-add" id="btnAddRef">
+            <i data-lucide="plus" aria-hidden="true"></i> Add Reference
+          </button>
+        </div>
+      </section>
+
+      <!-- Load sample data button -->
+      <div class="form-footer">
+        <button type="button" class="btn btn-ghost btn-sm" id="btnSampleData">
+          <i data-lucide="flask-conical" aria-hidden="true"></i> Load Sample Data
+        </button>
+        <span class="save-status" id="saveStatus" aria-live="polite"></span>
+      </div>
+
+    </form><!-- end #resumeForm -->
+  </aside><!-- end .form-panel -->
+
+  <!-- ─── PREVIEW PANEL ──────────────────────── -->
+  <div class="preview-panel" id="previewPanel" aria-label="Resume live preview">
+    <div class="preview-toolbar">
+      <span class="preview-label">
+        <i data-lucide="eye" aria-hidden="true"></i> Live Preview
+      </span>
+      <div class="preview-actions">
+        <span class="template-name-badge" id="activeTemplateName">Classic</span>
+      </div>
+    </div>
+
+    <!-- The paper resume -->
+    <div class="preview-scroll">
+      <div class="resume-paper" id="resumePaper" aria-live="polite" aria-label="Resume preview">
+        <!-- Rendered by JavaScript -->
+        <div class="empty-preview" id="emptyPreview">
+          <div class="empty-icon" aria-hidden="true">
+            <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+              <polyline points="14 2 14 8 20 8"/>
+              <line x1="16" y1="13" x2="8" y2="13"/>
+              <line x1="16" y1="17" x2="8" y2="17"/>
+            </svg>
+          </div>
+          <p>Fill in the form on the left to see your resume here.</p>
+          <button type="button" class="btn btn-outline btn-sm" id="btnLoadSamplePreview">Try Sample Data</button>
+        </div>
+      </div>
+    </div>
+  </div><!-- end .preview-panel -->
+
+</main>
+
+<!-- ═══════════════════════════════════════════════
+     TOAST NOTIFICATION
+════════════════════════════════════════════════ -->
+<div class="toast-container" id="toastContainer" aria-live="assertive" aria-atomic="true"></div>
+
+<script src="app.js"></script>
+</body>
+</html>
+
